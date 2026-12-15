@@ -7,7 +7,7 @@ const PORT = process.env.PORT || 3000;
 const API_TOKEN = process.env.API_TOKEN;
 
 const allowedOrigins = [
-  "https://balazzrthd.github.io",
+  "https://balazzrthd.github.io"
 ];
 
 app.use(
@@ -17,7 +17,7 @@ app.use(
         return callback(null, true);
       }
       return callback(new Error("CORS nem engedélyezett"));
-    },
+    }
   })
 );
 
@@ -43,14 +43,15 @@ const upload = multer({ storage: multer.memoryStorage() });
 app.post("/api/folders", requireAuth, (req, res) => {
   const { name } = req.body || {};
   if (!name) return res.status(400).json({ error: "Hiányzik a mappanév" });
-  return res.status(201).json({ folder: name });
+  return res.status(201).json({ ok: true, path: `/${name}` });
 });
 
 app.post("/api/upload", requireAuth, upload.single("file"), (req, res) => {
   if (!req.file) return res.status(400).json({ error: "Hiányzik a fájl" });
   return res.status(201).json({
+    ok: true,
     filename: req.file.originalname,
-    size: req.file.size,
+    size: req.file.size
   });
 });
 
