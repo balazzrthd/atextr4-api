@@ -1,55 +1,59 @@
-import express from "express";
-import multer from "multer";
-import cors from "cors";
+const express = require("express");
+const cors = require("cors");
+const multer = require("multer");
 
 const app = express();
-const upload = multer({ storage: multer.memoryStorage() });
+const PORT = process.env.PORT || 3000;
+const API_TOKEN = process.env.API_TOKEN;
 
-app.use(express.json());
+const allowedOrigins = [
+  "https://balazzrthd.github.io",
+];
+
 app.use(
   cors({
-    origin: [
-      "https://balazzrthd.github.io",
-      "https://www.atextr4.hu",
-    ],
+    origin(origin, callback) {
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error("CORS nem engedélyezett"));
+    },
   })
 );
 
-function requireAuth(req, res, next) {
-  const authHeader = req.headers.authorization || "";
-  const token = authHeader.replace("Bearer ", "").trim();
+app.use(express.json());
 
-  if (!token) {
-    return res.status(401).json({ error: "Hiányzó hitelesítés" });
+function requireAuth(req, res, next) {
+  if (!API_TOKEN) {
+    return res.status(500).json({ error: "Szerveroldali API_TOKEN nincs beállítva" });
   }
-  // Élesben itt ellenőrizd a valódi munkamenetet / jogosultságot
-  next();
+
+  const authHeader = req.headers.authorization || "";
+  const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
+
+  if (!token || token !== API_TOKEN) {
+    return res.status(401).json({ error: "Érvénytelen vagy hiányzó hitelesítés" });
+  }
+
+  return next();
 }
 
-app.post("/api/folders", requireAuth, async (req, res) => {
-  const { name, parentPath = "/" } = req.body;
-  if (!name) {
-    return res.status(400).json({ error: "Hiányzik a mappanév" });
-  }
+const upload = multer({ storage: multer.memoryStorage() });
 
-  return res.status(201).json({
-    ok: true,
-    path: `${parentPath}/${name}`.replace("//", "/"),
-  });
+app.post("/api/folders", requireAuth, (req, res) => {
+  const { name } = req.body || {};
+  if (!name) return res.status(400).json({ error: "Hiányzik a mappanév" });
+  return res.status(201).json({ folder: name });
 });
 
-app.post("/api/upload", requireAuth, upload.single("file"), async (req, res) => {
-  if (!req.file) {
-    return res.status(400).json({ error: "Nincs feltöltött fájl" });
-  }
-
+app.post("/api/upload", requireAuth, upload.single("file"), (req, res) => {
+  if (!req.file) return res.status(400).json({ error: "Hiányzik a fájl" });
   return res.status(201).json({
-    ok: true,
-    fileName: req.file.originalname,
+    filename: req.file.originalname,
     size: req.file.size,
   });
 });
 
-app.listen(3000, () => {
-  console.log("API fut a http://localhost:3000 címen");
+app.listen(PORT, () => {
+  console.log(`API fut a ${PORT} porton`);
 });
