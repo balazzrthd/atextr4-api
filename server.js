@@ -1,6 +1,6 @@
-const express = require("express");
-const cors = require("cors");
-const multer = require("multer");
+import express from "express";
+import cors from "cors";
+import multer from "multer";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
