@@ -1,3 +1,68 @@
+import express from "express";
+import multer from "multer";
+import cors from "cors";
+
+const app = express();
+const upload = multer({ storage: multer.memoryStorage() });
+const PORT = process.env.PORT || 3000;
+const GEMINI_API_KEY = (process.env.GEMINI_API_KEY || "").trim();
+const GEMINI_MODEL = (process.env.GEMINI_MODEL || "gemini-4-hydrogen").trim();
+
+app.use(express.json({ limit: "4mb" }));
+app.use(
+  cors({
+    origin: [
+      "https://balazzrthd.github.io",
+      "https://www.atextr4.hu",
+    ],
+  })
+);
+
+function requireAuth(req, res, next) {
+  const authHeader = req.headers.authorization || "";
+  const token = authHeader.replace("Bearer ", "").trim();
+
+  if (!token) {
+    return res.status(401).json({ error: "Hiányzó hitelesítés" });
+  }
+  next();
+}
+
+app.get("/api/status", (req, res) => {
+  const hasKey = Boolean(GEMINI_API_KEY);
+  return res.json({
+    ok: true,
+    provider: "gemini",
+    configured: hasKey,
+    hasKey,
+    model: GEMINI_MODEL,
+  });
+});
+
+app.post("/api/folders", requireAuth, async (req, res) => {
+  const { name, parentPath = "/" } = req.body;
+  if (!name) {
+    return res.status(400).json({ error: "Hiányzik a mappanév" });
+  }
+
+  return res.status(201).json({
+    ok: true,
+    path: `${parentPath}/${name}`.replace("//", "/"),
+  });
+});
+
+app.post("/api/upload", requireAuth, upload.single("file"), async (req, res) => {
+  if (!req.file) {
+    return res.status(400).json({ error: "Nincs feltöltött fájl" });
+  }
+
+  return res.status(201).json({
+    ok: true,
+    fileName: req.file.originalname,
+    size: req.file.size,
+  });
+});
+
 app.post("/api/generate", async (req, res) => {
   if (!GEMINI_API_KEY) {
     return res.status(500).json({
@@ -128,4 +193,8 @@ app.post("/api/generate", async (req, res) => {
       error: err?.message || "Szerveroldali generálási hiba",
     });
   }
+});
+
+app.listen(PORT, () => {
+  console.log(`API fut a ${PORT} porton`);
 });
